@@ -4,16 +4,16 @@ import express, {
   type Response,
 } from "express";
 import { Pool, Result } from "pg";
+import config from "./config/index.js";
 const app: Application = express();
-const port = 3000;
+const port = config.port;
 
 app.use(express.json());
 app.use(express.text());
 app.use(express.urlencoded({ extended: true })); // Extend will take nested data also
 
 const pool = new Pool({
-  connectionString:
-    "postgresql://neondb_owner:npg_eVAao1FGr4YN@ep-royal-hall-atk3wa8c-pooler.c-9.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require",
+  connectionString: config.connection_string
 });
 
 // Db Init
@@ -138,10 +138,22 @@ app.put("/api/users/:id", async (req: Request, res: Response) => {
     const { name, password, age, is_active } = req.body;
     const result = pool.query(
       `
-            UPDATE users SET name=$1 , password=$2, age=$3, is_active=$4 WHERE id=${id} RETURNING *
+            UPDATE users SET 
+            name=COALESCE($1 ,name) , 
+            password=COALESCE($2,password), 
+            age=COALESCE($3 ,age), 
+            is_active=COALESCE($4, is_active) 
+            WHERE id=${id} RETURNING *
             `,
       [name, password, age, is_active],
     );
+
+    if((await result).rows.length == 0){
+        res.status(404).json({
+      success: false,
+      message: "User not found"
+    });
+    }
     res.status(200).json({
         success: true,
         message: "User Updated successfully",
@@ -156,6 +168,31 @@ app.put("/api/users/:id", async (req: Request, res: Response) => {
   }
 });
 
+// Delete single user
+app.delete("/api/users/:id", async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const result = pool.query(
+      `
+            DELETE FROM users where id=${id}
+            `,
+    );
+    
+    res.status(200).json({
+        success: true,
+        message: "User Deleted successfully",
+    });
+  } catch (error: any) {
+    res.status(404).json({
+      success: false,
+      message: error.message,
+      error: error,
+    });
+  }
+});
+
 app.listen(port, () => {
   console.log(`Example app listening on port ${port}`);
 });
+
+
