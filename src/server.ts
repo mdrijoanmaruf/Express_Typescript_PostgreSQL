@@ -80,46 +80,81 @@ app.post("/api/users", async (req: Request, res: Response) => {
 });
 
 // Get All users Method
-app.get("/api/users" , async (req: Request , res : Response) => {
-    try {
-        const result = await pool.query(`
+app.get("/api/users", async (req: Request, res: Response) => {
+  try {
+    const result = await pool.query(`
             SELECT * FROM users
-            `)
-        res.status(200).json({
-            success : true,
-            message : "Users retrieved successfully",
-            data : result.rows
-        })
-    } catch (error : any) {
-        res.status(500).json({
-            success : false,
-            message : error.message,
-            error: error
-        })
-    }
-})
+            `);
+    res.status(200).json({
+      success: true,
+      message: "Users retrieved successfully",
+      data: result.rows,
+    });
+  } catch (error: any) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
+      error: error,
+    });
+  }
+});
 
 // Get a user Method
-app.get("/api/users/:id" , async (req: Request , res : Response) => {
-    try {
-        const {id} = req.params;
-        const result = await pool.query(`
+app.get("/api/users/:id", async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const result = await pool.query(
+      `
             SELECT * FROM users WHERE id=$1
-            `, [id])
-        res.status(200).json({
-            success : true,
-            message : "Single User retrieved successfully",
-            data : result.rows
-        })
-    } catch (error: any) {
-        res.status(500).json({
-            success : false,
-            message : error.message,
-            error: error
-        })
-    }
-})
+            `,
+      [id],
+    );
 
+    if (result.rows.length == 0) {
+      res.status(404).json({
+        success: false,
+        message: "User Not Found",
+      });
+
+      res.status(200).json({
+        success: true,
+        message: "Single User retrieved successfully",
+        data: result.rows,
+      });
+    }
+  } catch (error: any) {
+    res.status(404).json({
+      success: false,
+      message: error.message,
+      error: error,
+    });
+  }
+});
+
+// Update a user method
+app.put("/api/users/:id", async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { name, password, age, is_active } = req.body;
+    const result = pool.query(
+      `
+            UPDATE users SET name=$1 , password=$2, age=$3, is_active=$4 WHERE id=${id} RETURNING *
+            `,
+      [name, password, age, is_active],
+    );
+    res.status(200).json({
+        success: true,
+        message: "User Updated successfully",
+        data: (await result).rows[0]
+    });
+  } catch (error: any) {
+    res.status(404).json({
+      success: false,
+      message: error.message,
+      error: error,
+    });
+  }
+});
 
 app.listen(port, () => {
   console.log(`Example app listening on port ${port}`);
